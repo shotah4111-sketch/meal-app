@@ -16,7 +16,9 @@ let foods = [];          // 食品データ（foods.json）
 let foodById = {};
 let records = load(STORE_RECORDS, []);   // {id, date, meal, foodId, grams}
 let goals = load(STORE_GOALS, DEFAULT_GOALS);
-let profile = load(STORE_PROFILE, null);   // {sex, age, mens}。未設定なら null
+let profile = load(STORE_PROFILE, null);
+const STORE_CUSTOM = 'mealapp.customFoods';
+let customFoods = load(STORE_CUSTOM, []);   // 自分で登録した食品（100gあたりで保存）   // {sex, age, mens}。未設定なら null
 let currentDate = today();
 let editing = null;      // 編集中の記録（新規なら {meal}）
 let pickedFood = null;
@@ -95,7 +97,14 @@ const ALIASES = {
   '卵': '鶏卵', 'たまご': '鶏卵', '玉子': '鶏卵', '牛乳': '普通牛乳',
   '鶏肉': 'にわとり', 'とり肉': 'にわとり', '鶏むね': 'にわとり むね', 'むね肉': 'にわとり むね', '鶏もも': 'にわとり もも', 'もも肉': 'にわとり もも', 'ささみ': 'にわとり ささ',
   '豚肉': 'ぶた', '牛肉': 'うし', '鮭': 'さけ', 'さけ': 'しろさけ', 'ツナ': 'まぐろ 缶詰', 'パン': 'パン類', '豆腐': '豆腐', 'パスタ': 'スパゲッティ',
+  // 料理名 → 成分表で近いもの
+  '油淋鶏': 'にわとり から揚げ', 'ユーリンチー': 'にわとり から揚げ', '唐揚げ': 'から揚げ', 'からあげ': 'から揚げ', '唐揚': 'から揚げ',
+  '餃子': 'ぎょうざ', 'ギョーザ': 'ぎょうざ', '焼売': 'しゅうまい', 'シュウマイ': 'しゅうまい', '春巻': '春巻き', '炒飯': 'チャーハン',
+  'カレーライス': 'カレー', 'とん汁': 'とん汁', '豚汁': 'とん汁', 'エビフライ': 'えびフライ', 'カキフライ': 'かきフライ', 'コロッケ': 'コロッケ',
+  'トンカツ': 'とんかつ', 'ラーメン': '中華めん ゆで', '焼きそば': '蒸し中華めん', 'マーボー豆腐': '麻婆豆腐', 'マーボ豆腐': '麻婆豆腐', 'ねぎ': '根深ねぎ', '長ねぎ': '根深ねぎ', '白ねぎ': '根深ねぎ',
 };
+// 成分表に料理として無く、近い食品で代用するもの（検索結果に案内を出す）
+const DISH_HINT = new Set(['油淋鶏', 'ユーリンチー', 'ラーメン', '焼きそば']);
 // よく食べる食品は検索結果の上位に出す
 const POPULAR = ['01088', '01085', '12004', '11220', '11221', '11227', '11123', '11129', '11046', '01026', '01039', '01128',
   '01048', '01064', '13003', '04046', '04032', '04033', '07107', '07148', '06061', '06182', '10134', '13025', '01004',
@@ -105,6 +114,9 @@ function search(q) {
   if (!q) return [];
   const terms = (ALIASES[q] || q).split(/\s+/).map(norm).filter(Boolean);
   const hits = [];
+  for (const f of customFoods) {
+    if (norm(q).split(/\s+/).every(t => f._n.includes(t)) || terms.every(t => f._n.includes(t))) hits.push({ f, score: -2000 });
+  }
   for (const f of foods) {
     if (terms.every(t => f._n.includes(t))) {
       let score = f._n.indexOf(terms[0]) + f.name.length / 100;
@@ -167,6 +179,13 @@ function renderLog() {
     add.textContent = '＋ 追加';
     add.onclick = () => openAdd({ meal: m.key });
     sec.appendChild(add);
+    if (list.length >= 2) {
+      const combo = document.createElement('button');
+      combo.className = 'add-btn combo-btn';
+      combo.textContent = 'この内容を1つの料理として登録';
+      combo.onclick = () => openCombo(list);
+      sec.appendChild(combo);
+    }
     box.appendChild(sec);
   }
 }
@@ -203,6 +222,16 @@ const UNIT_RULES = [
   [/ささみ/, [['1本', 50]]],
   [/しろさけ|さけ/, [['1切れ', 80]]],
   [/まぐろ.*缶詰/, [['1缶', 70]]],
+  [/から揚げ/, [['1個', 30], ['1人前（5個）', 150]]],
+  [/ぎょうざ|しゅうまい/, [['1個', 25], ['1人前（6個）', 150]]],
+  [/春巻き/, [['1本', 50]]],
+  [/カレー|シチュー/, [['1人前（ルーのみ）', 200]]],
+  [/チャーハン|ピラフ/, [['1人前', 250]]],
+  [/とんかつ/, [['1枚', 120]]],
+  [/コロッケ|メンチカツ|ハンバーグ/, [['1個', 80]]],
+  [/フライ/, [['1個', 30], ['1人前', 100]]],
+  [/とん汁/, [['お椀1杯', 200]]],
+  [/麻婆豆腐|八宝菜|酢豚|肉じゃが|筑前煮|親子丼の具|牛飯の具/, [['1人前', 200]]],
   [/マヨネーズ/, [['大さじ1', 12], ['小さじ1', 4]]],
   [/みそ/, [['大さじ1', 18], ['みそ汁1杯分', 12]]],
   [/しょうゆ/, [['大さじ1', 18], ['小さじ1', 6]]],
@@ -223,9 +252,11 @@ const GROUP_UNITS = {
   '調味料及び香辛料類': [['大さじ1', 15], ['小さじ1', 5]],
   '穀類': [['1人前', 100]],
   '菓子類': [['1個', 50]],
+  '調理済み流通食品類': [['1人前', 150], ['小鉢1皿', 70]],
   '種実類': [['ひとつかみ', 20]],
 };
 function unitsFor(f) {
+  if (f.custom) return [{ label: '1人前', g: f.serving }, { label: 'グラム', g: 1 }];
   const rule = UNIT_RULES.find(([re]) => re.test(f.name));
   const list = rule ? rule[1] : (GROUP_UNITS[f.group] || []);
   return [...list.map(([label, g]) => ({ label, g })), { label: 'グラム', g: 1 }];
@@ -311,10 +342,24 @@ document.getElementById('food-search').addEventListener('input', e => {
   ul.innerHTML = '';
   for (const f of search(e.target.value)) {
     const li = document.createElement('li');
-    li.innerHTML = `<span></span><small>${f.kcal}kcal/100g</small>`;
+    li.innerHTML = `<span></span><small>${f.custom ? '自分で登録・1人前 ' + Math.round(f.kcal * f.serving / 100) + 'kcal' : Math.round(f.kcal) + 'kcal/100g'}</small>`;
     li.firstChild.textContent = shortName(f.name);
     li.onclick = () => { ul.innerHTML = ''; setFood(f); };
     ul.appendChild(li);
+  }
+  const q = e.target.value.trim();
+  if (q) {
+    if (DISH_HINT.has(q) && !customFoods.some(f => f.name === q)) {
+      const hint = document.createElement('li');
+      hint.className = 'hint';
+      hint.textContent = `「${q}」に近い食品を表示しています`;
+      ul.prepend(hint);
+    }
+    const reg = document.createElement('li');
+    reg.className = 'register';
+    reg.textContent = `＋「${q}」を自分で登録する（カロリーを入力）`;
+    reg.onclick = () => openCustom(q);
+    ul.appendChild(reg);
   }
 });
 qtyEl.addEventListener('input', updatePicked);
@@ -508,12 +553,78 @@ function renderAll() {
   if (currentView === 'chart') renderChart();
 }
 
+// ---------- 自分で食品を登録 ----------
+const cDlg = document.getElementById('custom-dialog');
+function openCustom(name) {
+  document.getElementById('c-name').value = name;
+  for (const k of ['kcal', 'p', 'f', 'c']) document.getElementById('c-' + k).value = '';
+  document.getElementById('c-serving').value = '';
+  cDlg.showModal();
+}
+cDlg.addEventListener('close', () => {
+  if (cDlg.returnValue !== 'save') return;
+  const name = document.getElementById('c-name').value.trim();
+  const kcal = Number(document.getElementById('c-kcal').value);
+  if (!name || !(kcal > 0)) return;
+  const serving = Number(document.getElementById('c-serving').value) || 100;   // 重さが分からなければ100gとして扱う
+  const per = v => Math.round((Number(v) || 0) * 100 / serving * 10) / 10;
+  const f = { id: 'c_' + Date.now().toString(36), custom: true, group: '自分で登録', name, serving,
+    kcal: per(kcal), p: per(document.getElementById('c-p').value), f: per(document.getElementById('c-f').value), c: per(document.getElementById('c-c').value) };
+  f._n = norm(name);
+  customFoods.push(f);
+  foodById[f.id] = f;
+  localStorage.setItem(STORE_CUSTOM, JSON.stringify(customFoods.map(({ _n, ...x }) => x)));
+  document.getElementById('food-search').value = '';
+  document.getElementById('food-results').innerHTML = '';
+  setFood(f);
+});
+
+// ---------- 材料を組み合わせて料理として登録 ----------
+// 例：学食の油淋鶏 ＝ 鶏のから揚げ ＋ ねぎ ＋ しょうゆ を記録してから、まとめて登録する
+const comboDlg = document.getElementById('combo-dialog');
+let comboList = [];
+function openCombo(list) {
+  comboList = list;
+  document.getElementById('combo-name').value = '';
+  document.getElementById('combo-items').textContent =
+    list.map(r => `${shortName(foodById[r.foodId]?.name || '')} ${amountText(r)}`).join('、');
+  const t = sum(list);
+  document.getElementById('combo-total').textContent = `合計 ${r0(t.kcal)} kcal ／ P ${r1(t.p)}g ・ F ${r1(t.f)}g ・ C ${r1(t.c)}g`;
+  document.getElementById('combo-merge').checked = true;
+  comboDlg.showModal();
+}
+comboDlg.addEventListener('close', () => {
+  if (comboDlg.returnValue !== 'save') return;
+  const name = document.getElementById('combo-name').value.trim();
+  if (!name || !comboList.length) return;
+  const total = comboList.reduce((a, r) => a + r.grams, 0);
+  const keys = ['kcal', 'p', 'f', 'c', ...MICRO.map(n => n.key)];
+  const f = { id: 'c_' + Date.now().toString(36), custom: true, group: '自分で登録', name, serving: total };
+  for (const k of keys) {
+    const amount = comboList.reduce((a, r) => a + (foodById[r.foodId]?.[k] || 0) * r.grams / 100, 0);
+    f[k] = Math.round(amount * 100 / total * 1000) / 1000;   // 100gあたりにそろえる
+  }
+  f._n = norm(name);
+  customFoods.push(f);
+  foodById[f.id] = f;
+  localStorage.setItem(STORE_CUSTOM, JSON.stringify(customFoods.map(({ _n, ...x }) => x)));
+  if (document.getElementById('combo-merge').checked) {
+    const first = comboList[0];
+    const ids = new Set(comboList.map(r => r.id));
+    records = records.filter(r => !ids.has(r.id));
+    records.push({ id: first.id, date: first.date, meal: first.meal, foodId: f.id, grams: total, unit: '1人前', qty: 1 });
+    save();
+  }
+  renderAll();
+});
+
 // ---------- 起動 ----------
 fetch('data/foods.json')
   .then(r => r.json())
   .then(data => {
     foods = data.foods;
     for (const f of foods) { f._n = norm(f.name); foodById[f.id] = f; }
+    for (const f of customFoods) { f._n = norm(f.name); foodById[f.id] = f; }
     renderAll();
   })
   .catch(() => {

@@ -101,6 +101,42 @@
     </form>
   </dialog>
 
+  <!-- 自分で食品を登録するダイアログ -->
+  <dialog id="custom-dialog">
+    <form method="dialog">
+      <h2>食品を自分で登録</h2>
+      <p class="muted">お店のメニューや商品パッケージに書かれた「1人前（1食）」の値を入れてください。カロリー以外は分からなければ空欄で大丈夫です。</p>
+      <label>名前<input type="text" id="c-name" required></label>
+      <label>1人前のカロリー（kcal）<input type="number" id="c-kcal" min="1" required inputmode="decimal"></label>
+      <div class="three">
+        <label>P（g）<input type="number" id="c-p" min="0" step="0.1" inputmode="decimal"></label>
+        <label>F（g）<input type="number" id="c-f" min="0" step="0.1" inputmode="decimal"></label>
+        <label>C（g）<input type="number" id="c-c" min="0" step="0.1" inputmode="decimal"></label>
+      </div>
+      <label>1人前の重さ（g・分からなければ空欄）<input type="number" id="c-serving" min="1" inputmode="decimal"></label>
+      <div class="dialog-actions">
+        <button value="cancel" formnovalidate>キャンセル</button>
+        <button value="save" class="primary">登録する</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 料理として登録するダイアログ -->
+  <dialog id="combo-dialog">
+    <form method="dialog">
+      <h2>1つの料理として登録</h2>
+      <p class="muted" id="combo-items"></p>
+      <p id="combo-total" class="bmi"></p>
+      <label>料理の名前<input type="text" id="combo-name" placeholder="例：学食の油淋鶏定食" required></label>
+      <label class="check"><input type="checkbox" id="combo-merge"> 今日の記録もこの料理1つにまとめる</label>
+      <p class="muted">登録すると、次からは料理名で検索して「1人前」で記録できます。</p>
+      <div class="dialog-actions">
+        <button value="cancel" formnovalidate>キャンセル</button>
+        <button value="save" class="primary">登録する</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- 目標設定ダイアログ -->
   <dialog id="goal-dialog">
     <form method="dialog" id="goal-form">

@@ -201,3 +201,9 @@ dialog select { display: block; width: 100%; margin-top: 4px; padding: 10px 12px
 .bmi { font-size: 13px; margin: 4px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--main-soft); }
 .bmi:empty { display: none; }
 #auto-note { color: var(--main); font-weight: 500; }
+
+/* 自分で登録 */
+.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+#food-results li.register { color: var(--main); font-weight: 500; }
+#food-results li.hint { color: var(--sub); font-size: 13px; cursor: default; background: var(--bg); }
+.combo-btn { color: var(--sub); font-weight: 400; font-size: 14px; border-top-style: solid; }
