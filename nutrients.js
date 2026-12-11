@@ -34,3 +34,32 @@ function requirement(n, profile) {
   if (profile.sex === 'f' && profile.mens && n.fMens && n.fMens[i] != null) return n.fMens[i];
   return (profile.sex === 'f' ? n.f : n.m)[i];
 }
+
+// ---------- カロリーとPFCの目標（自動計算） ----------
+// 出典：同じく「日本人の食事摂取基準（2025年版）」エネルギーの章
+// 基礎代謝基準値（kcal/kg体重/日）
+const BMR_PER_KG = { m: [23.7, 22.5, 21.8, 21.6, 21.5], f: [22.1, 21.9, 20.7, 20.7, 20.7] };
+// 身体活動レベルの係数（低い・ふつう・高い）。75歳以上の「高い」は基準に値がないため「ふつう」と同じにする
+const PAL = [[1.50, 1.75, 2.00], [1.50, 1.75, 2.00], [1.50, 1.75, 2.00], [1.50, 1.70, 1.90], [1.40, 1.70, 1.70]];
+const ACTIVITY_LABELS = ['低い（座っていることが多い）', 'ふつう（通学・通勤や家事で動く）', '高い（立ち仕事や運動の習慣がある）'];
+// 目標とするBMIの範囲
+const BMI_RANGE = [[18.5, 24.9], [18.5, 24.9], [20.0, 24.9], [21.5, 24.9], [21.5, 24.9]];
+// たんぱく質のエネルギー比（目標量の範囲の中ほど）。脂質は25%、炭水化物は残り
+const PROTEIN_RATIO = [0.16, 0.16, 0.17, 0.17, 0.17];
+
+function calcGoals(p) {
+  const i = Math.max(0, AGE_GROUPS.indexOf(p.age));
+  const sex = p.sex === 'f' ? 'f' : 'm';
+  if (!(p.weight > 0)) return null;
+  const kcal = Math.round((BMR_PER_KG[sex][i] * p.weight * PAL[i][p.activity ?? 1]) / 50) * 50;
+  const prot = Math.max(PROTEIN_RDA[sex][i], Math.round((kcal * PROTEIN_RATIO[i]) / 4));
+  const fat = Math.round((kcal * 0.25) / 9);
+  const carb = Math.round((kcal - prot * 4 - fat * 9) / 4);
+  return { kcal, p: prot, f: fat, c: carb };
+}
+function bmiInfo(p) {
+  if (!(p.height > 0 && p.weight > 0)) return null;
+  const bmi = p.weight / ((p.height / 100) ** 2);
+  const [lo, hi] = BMI_RANGE[Math.max(0, AGE_GROUPS.indexOf(p.age))];
+  return { bmi: Math.round(bmi * 10) / 10, lo, hi };
+}

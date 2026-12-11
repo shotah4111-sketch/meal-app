@@ -448,18 +448,43 @@ ageSel.innerHTML = AGE_GROUPS.map(a => `<option value="${a}">${AGE_LABELS[a]}</o
 const sexSel = document.getElementById('pf-sex');
 const mensRow = document.getElementById('pf-mens-row');
 const syncMens = () => mensRow.classList.toggle('hidden', !(sexSel.value === 'f' && AGE_GROUPS.indexOf(ageSel.value) <= 2));
-sexSel.onchange = syncMens; ageSel.onchange = syncMens;
+const actSel = document.getElementById('pf-activity');
+actSel.innerHTML = ACTIVITY_LABELS.map((l, i) => `<option value="${i}">${l}</option>`).join('');
+const hEl = document.getElementById('pf-height'), wEl = document.getElementById('pf-weight');
+function formProfile() {
+  return { sex: sexSel.value, age: ageSel.value, height: Number(hEl.value) || null, weight: Number(wEl.value) || null, activity: Number(actSel.value) };
+}
+// 身長・体重などを変えたら、目標を自動で計算して入れる（あとから手で直せる）
+function autoFill() {
+  syncMens();
+  const p = formProfile();
+  const b = bmiInfo(p);
+  const el = document.getElementById('bmi-info');
+  if (b) {
+    const judge = b.bmi < b.lo ? '目標より低め' : b.bmi > b.hi ? '目標より高め' : '目標の範囲内';
+    el.textContent = `BMI ${b.bmi}（この年齢の目標 ${b.lo}〜${b.hi}、${judge}）`;
+  } else el.textContent = '';
+  const g = calcGoals(p);
+  document.getElementById('auto-note').textContent = g ? '（自動計算した値。手で直すこともできます）' : '（体重を入れると自動で計算します）';
+  if (g) for (const k of ['kcal', 'p', 'f', 'c']) document.getElementById('goal-' + k).value = g[k];
+}
+for (const el of [sexSel, ageSel, actSel]) el.onchange = autoFill;
+for (const el of [hEl, wEl]) el.oninput = autoFill;
 document.getElementById('settings-btn').onclick = () => {
   const p = profile || { sex: 'm', age: '18-29', mens: false };
   sexSel.value = p.sex; ageSel.value = p.age; document.getElementById('pf-mens').checked = !!p.mens;
+  hEl.value = p.height ?? ''; wEl.value = p.weight ?? ''; actSel.value = p.activity ?? 1;
   syncMens();
+  const b = bmiInfo(p);
+  document.getElementById('bmi-info').textContent = b ? `BMI ${b.bmi}（この年齢の目標 ${b.lo}〜${b.hi}）` : '';
+  document.getElementById('auto-note').textContent = p.weight ? '' : '（体重を入れると自動で計算します）';
   for (const k of ['kcal', 'p', 'f', 'c']) document.getElementById('goal-' + k).value = goals[k];
   goalDlg.showModal();
 };
 goalDlg.addEventListener('close', () => {
   if (goalDlg.returnValue !== 'save') return;
   for (const k of ['kcal', 'p', 'f', 'c']) goals[k] = Math.max(0, Number(document.getElementById('goal-' + k).value) || 0);
-  profile = { sex: sexSel.value, age: ageSel.value, mens: sexSel.value === 'f' && !mensRow.classList.contains('hidden') && document.getElementById('pf-mens').checked };
+  profile = { ...formProfile(), mens: sexSel.value === 'f' && !mensRow.classList.contains('hidden') && document.getElementById('pf-mens').checked };
   save(); renderAll();
 });
 

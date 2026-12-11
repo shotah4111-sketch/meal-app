@@ -198,3 +198,6 @@ dialog label input, #food-search {
 dialog select { display: block; width: 100%; margin-top: 4px; padding: 10px 12px; font-size: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); }
 .check:not(.hidden) { display: flex; align-items: center; gap: 8px; }
 .check input { width: 20px; height: 20px; }
+.bmi { font-size: 13px; margin: 4px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--main-soft); }
+.bmi:empty { display: none; }
+#auto-note { color: var(--main); font-weight: 500; }
