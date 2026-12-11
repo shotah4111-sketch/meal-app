@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>食事管理</title>
+  <meta name="claude:search" content="食事を記録してカロリーとPFC（たんぱく質・脂質・炭水化物）を自動計算する食事管理アプリ。日本食品標準成分表の食品を検索して量を入れると、1日の合計と目標との差、7日・30日の推移グラフが見られる。カロリー計算アプリ、食事記録、栄養管理ツール。">
+  <meta name="theme-color" content="#2b7a4b">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1 id="page-title">記録</h1>
+    <button id="settings-btn" class="icon-btn" aria-label="目標の設定">目標を設定</button>
+  </header>
+
+  <main>
+    <!-- 記録画面 -->
+    <section id="view-log" class="view active">
+      <div class="date-nav">
+        <button id="prev-day" aria-label="前の日">‹</button>
+        <input type="date" id="date-input">
+        <button id="next-day" aria-label="次の日">›</button>
+      </div>
+      <div class="card today">
+        <div class="today-top">
+          <div>
+            <p class="label">今日の合計</p>
+            <p class="today-kcal"><span id="day-total">0</span><small> / <span id="day-goal">0</span> kcal</small></p>
+          </div>
+          <p id="day-remain" class="pill"></p>
+        </div>
+        <div class="bar big"><div id="day-bar"></div></div>
+        <div id="day-pfc" class="pfc-mini"></div>
+      </div>
+      <div id="meals"></div>
+    </section>
+
+    <!-- まとめ画面 -->
+    <section id="view-summary" class="view">
+      <p class="muted center" id="summary-date"></p>
+      <div class="card ring-card">
+        <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
+          <circle cx="60" cy="60" r="52" class="ring-bg"/>
+          <circle cx="60" cy="60" r="52" class="ring-fg" id="ring-fg" transform="rotate(-90 60 60)"/>
+        </svg>
+        <div class="ring-text"><span id="sum-kcal">0</span><small>kcal</small></div>
+      </div>
+      <p id="sum-remain" class="remain"></p>
+      <div class="card"><h2>PFCバランス</h2><div id="pfc-bars"></div></div>
+    </section>
+
+    <!-- グラフ画面 -->
+    <section id="view-chart" class="view">
+      <div class="seg">
+        <button data-range="7" class="on">7日</button>
+        <button data-range="30">30日</button>
+      </div>
+      <div class="card"><h2>カロリー（kcal）</h2><div class="fig"><canvas id="kcal-chart"></canvas></div></div>
+      <div class="card"><h2>PFC（g）</h2><div class="fig"><canvas id="pfc-chart"></canvas></div></div>
+    </section>
+  </main>
+
+  <nav class="tabs">
+    <button data-view="log" class="on"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg>記録</button>
+    <button data-view="summary"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v8l6 4"/></svg>まとめ</button>
+    <button data-view="chart"><svg viewBox="0 0 24 24"><path d="M4 20h16M7 16v-5M12 16V7M17 16v-8"/></svg>グラフ</button>
+  </nav>
+
+  <!-- 食品追加・編集ダイアログ -->
+  <dialog id="add-dialog">
+    <form method="dialog" id="add-form">
+      <h2 id="add-title">食品を追加</h2>
+      <input type="search" id="food-search" placeholder="食品名で検索（例：ごはん、卵）" autocomplete="off">
+      <ul id="food-results"></ul>
+      <p id="picked-food" class="picked"></p>
+      <div id="amount-box" class="hidden">
+        <p class="sub">量の目安を選ぶ</p>
+        <div id="units" class="chips"></div>
+        <div class="qty-row">
+          <button type="button" id="qty-minus" aria-label="減らす">−</button>
+          <input type="number" id="qty" min="0" step="any" inputmode="decimal" aria-label="数量">
+          <button type="button" id="qty-plus" aria-label="増やす">＋</button>
+          <span id="qty-label"></span>
+        </div>
+      </div>
+      <p id="preview" class="muted"></p>
+      <div class="dialog-actions">
+        <button type="button" id="delete-entry" class="danger hidden">削除</button>
+        <button value="cancel" formnovalidate>キャンセル</button>
+        <button id="save-entry" value="save" class="primary" disabled>保存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 目標設定ダイアログ -->
+  <dialog id="goal-dialog">
+    <form method="dialog" id="goal-form">
+      <h2>1日の目標</h2>
+      <label>カロリー（kcal）<input type="number" id="goal-kcal" min="0"></label>
+      <label>たんぱく質 P（g）<input type="number" id="goal-p" min="0"></label>
+      <label>脂質 F（g）<input type="number" id="goal-f" min="0"></label>
+      <label>炭水化物 C（g）<input type="number" id="goal-c" min="0"></label>
+      <div class="dialog-actions">
+        <button value="cancel" formnovalidate>キャンセル</button>
+        <button value="save" class="primary">保存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
