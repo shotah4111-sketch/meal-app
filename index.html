@@ -50,6 +50,12 @@
       </div>
       <p id="sum-remain" class="remain"></p>
       <div class="card"><h2>PFCバランス</h2><div id="pfc-bars"></div></div>
+      <div class="card">
+        <h2>ビタミン・ミネラル</h2>
+        <p class="muted" id="micro-basis"></p>
+        <div id="micro-bars"></div>
+        <p class="note">必要量は厚生労働省「日本人の食事摂取基準（2025年版）」の推奨量・目安量・目標量です。成分表で未測定の値は0として計算するため、実際より少なめに出ることがあります。</p>
+      </div>
     </section>
 
     <!-- グラフ画面 -->
@@ -98,7 +104,13 @@
   <!-- 目標設定ダイアログ -->
   <dialog id="goal-dialog">
     <form method="dialog" id="goal-form">
-      <h2>1日の目標</h2>
+      <h2>プロフィールと目標</h2>
+      <div class="two">
+        <label>性別<select id="pf-sex"><option value="m">男性</option><option value="f">女性</option></select></label>
+        <label>年齢<select id="pf-age"></select></label>
+      </div>
+      <label class="check hidden" id="pf-mens-row"><input type="checkbox" id="pf-mens"> 月経あり（鉄の必要量に反映）</label>
+      <p class="sub">1日の目標</p>
       <label>カロリー（kcal）<input type="number" id="goal-kcal" min="0"></label>
       <label>たんぱく質 P（g）<input type="number" id="goal-p" min="0"></label>
       <label>脂質 F（g）<input type="number" id="goal-f" min="0"></label>
@@ -111,6 +123,7 @@
   </dialog>
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+  <script src="nutrients.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

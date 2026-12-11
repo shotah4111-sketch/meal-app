@@ -9,12 +9,14 @@ const MEALS = [
 ];
 const STORE_RECORDS = 'mealapp.records';
 const STORE_GOALS = 'mealapp.goals';
+const STORE_PROFILE = 'mealapp.profile';
 const DEFAULT_GOALS = { kcal: 2200, p: 80, f: 60, c: 300 };
 
 let foods = [];          // 食品データ（foods.json）
 let foodById = {};
 let records = load(STORE_RECORDS, []);   // {id, date, meal, foodId, grams}
 let goals = load(STORE_GOALS, DEFAULT_GOALS);
+let profile = load(STORE_PROFILE, null);   // {sex, age, mens}。未設定なら null
 let currentDate = today();
 let editing = null;      // 編集中の記録（新規なら {meal}）
 let pickedFood = null;
@@ -29,6 +31,7 @@ function load(key, fallback) {
 function save() {
   localStorage.setItem(STORE_RECORDS, JSON.stringify(records));
   localStorage.setItem(STORE_GOALS, JSON.stringify(goals));
+  if (profile) localStorage.setItem(STORE_PROFILE, JSON.stringify(profile));
 }
 
 // ---------- 日付 ----------
@@ -64,6 +67,19 @@ function sum(list) {
 function recordsOn(date) { return records.filter(r => r.date === date); }
 const r0 = n => Math.round(n);
 const r1 = n => Math.round(n * 10) / 10;
+
+// ビタミン・ミネラルの合計（未測定の値は0として扱う）
+function sumMicro(list) {
+  const t = {};
+  for (const n of MICRO) t[n.key] = 0;
+  for (const rec of list) {
+    const f = foodById[rec.foodId];
+    if (!f) continue;
+    for (const n of MICRO) t[n.key] += (f[n.key] || 0) * rec.grams / 100;
+  }
+  return t;
+}
+function fmtNum(v) { return v >= 100 ? String(Math.round(v)) : String(Math.round(v * 10) / 10); }
 
 // ---------- 食品検索 ----------
 // カタカナをひらがなにそろえ、全角半角と空白の違いを無視する
@@ -342,6 +358,37 @@ function renderSummary() {
     return `<div class="bar-row"><div class="bar-label"><b>${sym} ${name}</b><span>${r1(t[k])} / ${goals[k]} g（カロリー比 ${share}%）</span></div>
       <div class="bar"><div class="${t[k] > goals[k] ? 'over' : ''}" style="width:${pct(t[k], goals[k])}%;background:var(--${k})"></div></div></div>`;
   }).join('');
+  renderMicro(sumMicro(recordsOn(currentDate)));
+}
+
+function renderMicro(t) {
+  const p = profile || { sex: 'm', age: '18-29', mens: false };
+  document.getElementById('micro-basis').textContent = profile
+    ? `${p.sex === 'f' ? '女性' : '男性'}・${AGE_LABELS[p.age]}${p.sex === 'f' && p.mens ? '（月経あり）' : ''}の1日の必要量と比べています。`
+    : '年齢と性別が未設定のため、男性18〜29歳で比べています。右上の「目標を設定」から設定してください。';
+  const box = document.getElementById('micro-bars');
+  box.innerHTML = '';
+  for (const n of MICRO) {
+    const need = requirement(n, p);
+    const v = t[n.key];
+    const ratio = need > 0 ? v / need : 0;
+    let cls, label;
+    if (n.kind === 'max') {
+      cls = v >= need ? 'over' : 'ok';
+      label = v >= need ? '超過' : `${Math.round(ratio * 100)}%`;
+    } else {
+      cls = ratio >= 1 ? 'ok' : 'low';
+      label = `${Math.round(ratio * 100)}%`;
+    }
+    const row = document.createElement('div');
+    row.className = 'micro-row';
+    row.innerHTML = `<span class="nm"></span><div class="bar"><div class="${cls}" style="width:${Math.min(100, ratio * 100)}%"></div></div><span class="v"></span>
+      <span class="amt"></span>`;
+    row.querySelector('.nm').textContent = n.name;
+    row.querySelector('.v').textContent = label;
+    row.querySelector('.amt').textContent = `${fmtNum(v)} / ${fmtNum(need)} ${n.unit}（${n.basis}${n.kind === 'max' ? '・この量未満に' : ''}）`;
+    box.appendChild(row);
+  }
 }
 
 // ---------- グラフ画面 ----------
@@ -396,13 +443,23 @@ document.querySelectorAll('.seg button').forEach(b => b.onclick = () => {
 
 // ---------- 目標設定 ----------
 const goalDlg = document.getElementById('goal-dialog');
+const ageSel = document.getElementById('pf-age');
+ageSel.innerHTML = AGE_GROUPS.map(a => `<option value="${a}">${AGE_LABELS[a]}</option>`).join('');
+const sexSel = document.getElementById('pf-sex');
+const mensRow = document.getElementById('pf-mens-row');
+const syncMens = () => mensRow.classList.toggle('hidden', !(sexSel.value === 'f' && AGE_GROUPS.indexOf(ageSel.value) <= 2));
+sexSel.onchange = syncMens; ageSel.onchange = syncMens;
 document.getElementById('settings-btn').onclick = () => {
+  const p = profile || { sex: 'm', age: '18-29', mens: false };
+  sexSel.value = p.sex; ageSel.value = p.age; document.getElementById('pf-mens').checked = !!p.mens;
+  syncMens();
   for (const k of ['kcal', 'p', 'f', 'c']) document.getElementById('goal-' + k).value = goals[k];
   goalDlg.showModal();
 };
 goalDlg.addEventListener('close', () => {
   if (goalDlg.returnValue !== 'save') return;
   for (const k of ['kcal', 'p', 'f', 'c']) goals[k] = Math.max(0, Number(document.getElementById('goal-' + k).value) || 0);
+  profile = { sex: sexSel.value, age: ageSel.value, mens: sexSel.value === 'f' && !mensRow.classList.contains('hidden') && document.getElementById('pf-mens').checked };
   save(); renderAll();
 });
 
